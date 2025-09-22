@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>Notas do Trimestre</title>
+  <style>
+    :root{
+      --bg:#0f1220; --card:#151a2c; --muted:#9aa3c1; --text:#f6f8ff;
+      --primary:#6ee7b7; --primary-2:#34d399;
+      --ok:#22c55e; --warn:#f59e0b; --err:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Arial, sans-serif;
+      color:var(--text);
+      background: radial-gradient(1200px 600px at 20% -10%, #1d2340 0, transparent 60%),
+                  radial-gradient(1200px 800px at 120% 110%, #12243a 0, transparent 60%),
+                  var(--bg);
+    }
+    header{
+      position:sticky; top:0; z-index:5; background:var(--card);
+      border-bottom:1px solid rgba(255,255,255,.08);
+      padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap
+    }
+    .brand{display:flex; align-items:center; gap:10px; font-weight:800}
+    .badge{padding:.35rem .6rem; background:linear-gradient(135deg,var(--primary),var(--primary-2)); border-radius:12px; color:#0b1611}
+    .btn{padding:8px 10px; border-radius:10px; border:1px solid rgba(255,255,255,.15); background:#0d1326; color:#fff; cursor:pointer}
+    .btn.link{background:linear-gradient(135deg,var(--primary),var(--primary-2)); color:#062118}
+    main{padding:14px; padding-bottom:calc(env(safe-area-inset-bottom, 12px) + 24px)}
+    .card{
+      background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 30%), var(--card);
+      border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:14px;
+      box-shadow:0 18px 60px rgba(0,0,0,.4); margin-bottom:12px
+    }
+    .mini{font-size:.9rem; color:var(--muted)}
+    .table{width:100%; border-collapse:collapse}
+    .table th, .table td{border:1px solid rgba(255,255,255,.1); padding:8px; text-align:center}
+    .table thead th{position:sticky; top:0; background:#11162a; z-index:4}
+    input.mark{
+      width:74px; text-align:center; padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,.12);
+      background:#0e1221; color:#fff; outline:none;
+    }
+    input.mark:focus{box-shadow: 0 0 0 4px rgba(110,231,183,.25); border-color: rgba(110,231,183,.6)}
+    .pill{display:inline-block; padding:.25rem .5rem; border-radius:999px; font-size:.78rem; white-space:nowrap}
+    .ok{background:rgba(34,197,94,.12); border:1px solid rgba(34,197,94,.4); color:#bbf7d0}
+    .warn{background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.4); color:#fde68a}
+    .err{background:rgba(239,68,68,.12); border:1px solid rgba(239,68,68,.4); color:#fecaca}
+    .btn.save{border-color:rgba(52,211,153,.5)}
+    .btn.edit{border-color:rgba(99,102,241,.5)}
+    @media (max-width:760px){
+      .table th, .table td{font-size:.9rem; padding:6px}
+      input.mark{width:68px; padding:6px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="badge">Notas</span> <span>Trimestre</span></div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+      <span class="mini" id="userInfo">Carregando…</span>
+      <button class="btn link" onclick="location.href='anual.html'">Ir para Média Anual</button>
+      <button class="btn" id="btnSair" type="button">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="mini" style="margin-bottom:10px">
+        Regras: <strong>NP = (P1 + P2) / 2</strong>. Se <strong>NP &lt; 6</strong>, aparece <strong>RP</strong> e o
+        <strong>NT = (NP + RP) / 2</strong>. Caso contrário, <strong>NT = NP</strong>. Use vírgula ou ponto nas notas.
+      </div>
+      <div style="overflow:auto">
+        <table class="table" id="tbl">
+          <thead>
+            <tr>
+              <th>Disciplina</th>
+              <th>P1</th>
+              <th>P2</th>
+              <th>NP</th>
+              <th>RP</th>
+              <th>NT (Final do Trimestre)</th>
+              <th>Status</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    /* ===== Firebase Auth (para identificar o usuário atual) ===== */
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCxU6EtWfDvGVk4hJTfS71VXgRR48YRtIE",
+      authDomain: "notas-c73e7.firebaseapp.com",
+      databaseURL: "https://notas-c73e7-default-rtdb.firebaseio.com",
+      projectId: "notas-c73e7",
+      storageBucket: "notas-c73e7.firebasestorage.app",
+      messagingSenderId: "1097503059717",
+      appId: "1:1097503059717:web:145739fe1ca367312b116c",
+      measurementId: "G-7MMXC742TE"
+    };
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    const SUBJECTS = [
+      'ARTE','BIO','ED.FINAN','ED.FIS','FILO','FISICA','GEO','HIST',
+      'INGLES','LPORT','LITER','MAT','MAT.APL','P.VIDA','QUIM','RED','SOCIO'
+    ];
+
+    let KEY_T3 = 'notas_trimestre3';
+    let KEY_ANUAL_NT3 = 'anual_nt3';
+
+    onAuthStateChanged(auth, (user)=>{
+      if(!user){ location.href = 'index.html'; return; }
+      document.getElementById('userInfo').textContent = user.displayName || user.email || 'Usuário';
+      document.getElementById('btnSair').onclick = ()=>signOut(auth);
+
+      // chaves por usuário
+      KEY_T3 = `notas_trimestre3_${user.uid}`;
+      KEY_ANUAL_NT3 = `anual_nt3_${user.uid}`;
+
+      // migra dados antigos (sem UID) se existirem
+      migrateOldKeys(user.uid);
+
+      // inicia app
+      boot();
+    });
+
+    function migrateOldKeys(uid){
+      try{
+        const oldT3 = localStorage.getItem('notas_trimestre3');
+        const oldAnual = localStorage.getItem('anual_nt3');
+        if(oldT3 && !localStorage.getItem(`notas_trimestre3_${uid}`)){
+          localStorage.setItem(`notas_trimestre3_${uid}`, oldT3);
+        }
+        if(oldAnual && !localStorage.getItem(`anual_nt3_${uid}`)){
+          localStorage.setItem(`anual_nt3_${uid}`, oldAnual);
+        }
+        // opcional: limpar globais
+        // localStorage.removeItem('notas_trimestre3');
+        // localStorage.removeItem('anual_nt3');
+      }catch{}
+    }
+
+    // ===== Helpers de cálculo e storage =====
+    const normalize = v => (typeof v === 'string' ? v.replace(',', '.').trim() : v);
+    const toNum = v => {
+      const n = parseFloat(normalize(v));
+      if (Number.isNaN(n)) return null;
+      return Math.max(0, Math.min(10, n));
+    };
+    const fmt = n => (n == null || Number.isNaN(n) ? '' : n.toFixed(1));
+
+    function calcNP(p1, p2){
+      if (p1 == null && p2 == null) return null;
+      const a = p1 == null ? 0 : p1;
+      const b = p2 == null ? 0 : p2;
+      return (a + b) / 2;
+    }
+    function calcNT(np, rp){
+      if (np == null) return null;
+      if (np >= 6) return np;
+      if (rp == null) return np;
+      return (np + rp) / 2;
+    }
+    function status(np){
+      if (np == null) return '<span class="pill warn">Pendente</span>';
+      return np < 6 ? '<span class="pill err">RP Trimestral</span>' : '<span class="pill ok">OK</span>';
+    }
+
+    const loadJSON = (k, fallback={}) => {
+      try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; }
+    };
+    const saveJSON = (k, obj) => localStorage.setItem(k, JSON.stringify(obj));
+
+    const tbody = document.getElementById('tbody');
+
+    function setDisabled(tr, disabled){
+      tr.querySelectorAll('input.mark').forEach(i => i.disabled = disabled || (i.dataset.k === 'rp' && tr.dataset.needrp !== 'true'));
+    }
+
+    function makeRow(name){
+      const tr = document.createElement('tr');
+      tr.dataset.name = name;
+      tr.innerHTML = `
+        <td style="text-align:left">${name}</td>
+        <td><input class="mark" data-k="p1" inputmode="decimal" placeholder="-" /></td>
+        <td><input class="mark" data-k="p2" inputmode="decimal" placeholder="-" /></td>
+        <td class="np">-</td>
+        <td><input class="mark" data-k="rp" inputmode="decimal" placeholder="-" disabled /></td>
+        <td class="nt">-</td>
+        <td class="st">-</td>
+        <td>
+          <button class="btn save">Salvar</button>
+          <button class="btn edit">Editar</button>
+        </td>
+      `;
+
+      const inpP1 = tr.querySelector('input[data-k="p1"]');
+      const inpP2 = tr.querySelector('input[data-k="p2"]');
+      const inpRP = tr.querySelector('input[data-k="rp"]');
+      const cellNP = tr.querySelector('.np');
+      const cellNT = tr.querySelector('.nt');
+      const cellST = tr.querySelector('.st');
+      const btnSave = tr.querySelector('.save');
+      const btnEdit = tr.querySelector('.edit');
+
+      function recalc(){
+        const p1 = toNum(inpP1.value);
+        const p2 = toNum(inpP2.value);
+        const np = calcNP(p1, p2);
+        cellNP.textContent = np == null ? '-' : fmt(np);
+
+        const needRP = np != null && np < 6;
+        tr.dataset.needrp = needRP ? 'true' : 'false';
+        inpRP.disabled = !needRP;
+        if (!needRP) inpRP.value = '';
+
+        const rp = toNum(inpRP.value);
+        const nt = calcNT(np, rp);
+        cellNT.textContent = nt == null ? '-' : fmt(nt);
+        cellST.innerHTML = status(np);
+      }
+
+      function loadSaved(){
+        const t3 = loadJSON(KEY_T3, {});
+        const row = t3[name];
+        if (!row) return;
+        if (row.p1 != null) inpP1.value = row.p1;
+        if (row.p2 != null) inpP2.value = row.p2;
+        recalc();
+        if (row.rp != null) { inpRP.value = row.rp; recalc(); }
+        if (row.nt != null) setDisabled(tr, true);
+      }
+
+      function saveRow(){
+        recalc();
+        const np = cellNP.textContent === '-' ? null : parseFloat(cellNP.textContent);
+        const nt = cellNT.textContent === '-' ? null : parseFloat(cellNT.textContent);
+        const rp = toNum(inpRP.value);
+        const p1 = toNum(inpP1.value);
+        const p2 = toNum(inpP2.value);
+
+        const t3 = loadJSON(KEY_T3, {});
+        t3[name] = { p1, p2, rp, np, nt };
+        saveJSON(KEY_T3, t3);
+
+        // Propaga só NT3 para anual.html do MESMO usuário
+        const anual = loadJSON(KEY_ANUAL_NT3, {});
+        anual[name] = nt;
+        saveJSON(KEY_ANUAL_NT3, anual);
+
+        setDisabled(tr, true);
+        alert('Salvo!');
+      }
+
+      function enableEdit(){
+        setDisabled(tr, false);
+        recalc();
+      }
+
+      [inpP1, inpP2, inpRP].forEach(inp=>{
+        inp.addEventListener('input', () => { if (inp.value.includes(',')) inp.value = inp.value.replace(',', '.'); });
+        inp.addEventListener('change', recalc);
+        inp.addEventListener('keyup', recalc);
+        inp.addEventListener('blur', recalc);
+      });
+      btnSave.addEventListener('click', saveRow);
+      btnEdit.addEventListener('click', enableEdit);
+
+      loadSaved();
+      recalc();
+      return tr;
+    }
+
+    function boot(){
+      const tbody = document.getElementById('tbody');
+      tbody.innerHTML = '';
+      SUBJECTS.forEach(s => tbody.appendChild(makeRow(s)));
+    }
+  </script>
+</body>
+</html>

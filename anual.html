@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>Média Anual</title>
+  <style>
+    :root{
+      --bg:#0f1220; --card:#151a2c; --muted:#9aa3c1; --text:#f6f8ff;
+      --primary:#6ee7b7; --primary-2:#34d399;
+      --ok:#22c55e; --warn:#f59e0b; --err:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Arial, sans-serif;
+      color:var(--text);
+      background: radial-gradient(1200px 600px at 20% -10%, #1d2340 0, transparent 60%),
+                  radial-gradient(1200px 800px at 120% 110%, #12243a 0, transparent 60%),
+                  var(--bg);
+    }
+    header{
+      position:sticky; top:0; z-index:5; background:var(--card);
+      border-bottom:1px solid rgba(255,255,255,.08);
+      padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap
+    }
+    .brand{display:flex; align-items:center; gap:10px; font-weight:800}
+    .badge{padding:.35rem .6rem; background:linear-gradient(135deg,var(--primary),var(--primary-2)); border-radius:12px; color:#0b1611}
+    .btn{padding:6px 10px; border-radius:10px; border:1px solid rgba(255,255,255,.15); background:#0d1326; color:#fff; cursor:pointer; font-size:.9rem; font-weight:700}
+    .btn.link{background:linear-gradient(135deg,var(--primary),var(--primary-2)); color:#062118}
+    main{padding:14px; padding-bottom:calc(env(safe-area-inset-bottom, 12px) + 24px)}
+    .card{
+      background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 30%), var(--card);
+      border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:14px;
+      box-shadow:0 18px 60px rgba(0,0,0,.4); margin-bottom:12px
+    }
+    .mini{font-size:.9rem; color:var(--muted)}
+    .table{width:100%; border-collapse:collapse}
+    .table th, .table td{border:1px solid rgba(255,255,255,.1); padding:8px; text-align:center}
+    .table thead th{position:sticky; top:0; background:#11162a; z-index:4}
+    input.mark{
+      width:74px; text-align:center; padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,.12);
+      background:#0e1221; color:#fff; outline:none;
+    }
+    input.mark.ro{background:#0c1220; opacity:.85}
+    input.mark:focus{box-shadow:0 0 0 4px rgba(110,231,183,.25); border-color:rgba(110,231,183,.6)}
+    .pill{display:inline-block; padding:.25rem .5rem; border-radius:999px; font-size:.78rem; white-space:nowrap}
+    .ok{background:rgba(34,197,94,.12); border:1px solid rgba(34,197,94,.4); color:#bbf7d0}
+    .warn{background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.4); color:#fde68a}
+    .err{background:rgba(239,68,68,.12); border:1px solid rgba(239,68,68,.4); color:#fecaca}
+    .btn.edit{border-color:rgba(99,102,241,.5)}
+    .btn.save{border-color:rgba(52,211,153,.5)}
+    .actions{display:flex; gap:6px; justify-content:center; align-items:center}
+    .nt3box{display:flex; gap:6px; justify-content:center; align-items:center}
+    @media (max-width:760px){
+      .table th, .table td{font-size:.9rem; padding:6px}
+      input.mark{width:68px; padding:6px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="badge">Notas</span> <span>Média Anual</span></div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+      <span class="mini" id="userInfo">Carregando…</span>
+      <button class="btn link" onclick="location.href='trimestre.html'">Voltar</button>
+      <button class="btn" id="btnSair" type="button">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="mini" style="margin-bottom:10px">
+        Regras: <strong>SOMA = NT1 + NT2 + NT3</strong>; <strong>MÉDIA = SOMA ÷ 3</strong>.
+        Aprovado se <strong>MÉDIA ≥ 6</strong>. Se &lt; 6, digite <strong>RP Final</strong> → <strong>Resultado = (MÉDIA + RP Final) ÷ 2</strong>.
+      </div>
+      <div style="overflow:auto">
+        <table class="table" id="tbl">
+          <thead>
+            <tr>
+              <th>Disciplina</th>
+              <th>NT1</th>
+              <th>NT2</th>
+              <th>NT3</th>
+              <th>SOMA</th>
+              <th>MÉDIA</th>
+              <th>RP Final</th>
+              <th>Resultado</th>
+              <th>Status</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin:0 0 8px">Resumo</h3>
+      <div class="mini" id="summary">Carregando…</div>
+    </section>
+  </main>
+
+  <script type="module">
+    /* ===== Firebase Auth ===== */
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCxU6EtWfDvGVk4hJTfS71VXgRR48YRtIE",
+      authDomain: "notas-c73e7.firebaseapp.com",
+      databaseURL: "https://notas-c73e7-default-rtdb.firebaseio.com",
+      projectId: "notas-c73e7",
+      storageBucket: "notas-c73e7.firebasestorage.app",
+      messagingSenderId: "1097503059717",
+      appId: "1:1097503059717:web:145739fe1ca367312b116c",
+      measurementId: "G-7MMXC742TE"
+    };
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    const SUBJECTS = [
+      'ARTE','BIO','ED.FINAN','ED.FIS','FILO','FISICA','GEO','HIST',
+      'INGLES','LPORT','LITER','MAT','MAT.APL','P.VIDA','QUIM','RED','SOCIO'
+    ];
+
+    let KEY_NT3 = 'anual_nt3';
+    let KEY_NT12 = 'anual_nt12';
+
+    onAuthStateChanged(auth, (user)=>{
+      if(!user){ location.href = 'index.html'; return; }
+      document.getElementById('userInfo').textContent = user.displayName || user.email || 'Usuário';
+      document.getElementById('btnSair').onclick = ()=>signOut(auth);
+
+      // chaves por usuário
+      KEY_NT3  = `anual_nt3_${user.uid}`;
+      KEY_NT12 = `anual_nt12_${user.uid}`;
+
+      migrateOldKeys(user.uid);
+      boot();
+    });
+
+    function migrateOldKeys(uid){
+      try{
+        const oldNT3  = localStorage.getItem('anual_nt3');
+        const oldNT12 = localStorage.getItem('anual_nt12');
+        if(oldNT3 && !localStorage.getItem(`anual_nt3_${uid}`)){
+          localStorage.setItem(`anual_nt3_${uid}`, oldNT3);
+        }
+        if(oldNT12 && !localStorage.getItem(`anual_nt12_${uid}`)){
+          localStorage.setItem(`anual_nt12_${uid}`, oldNT12);
+        }
+        // opcional: limpar globais
+        // localStorage.removeItem('anual_nt3');
+        // localStorage.removeItem('anual_nt12');
+      }catch{}
+    }
+
+    // ===== Helpers =====
+    const normalize = v => (typeof v === 'string' ? v.replace(',', '.').trim() : v);
+    const toNum = v => {
+      const n = parseFloat(normalize(v));
+      if (Number.isNaN(n)) return null;
+      return Math.max(0, Math.min(10, n));
+    };
+    const fmt1 = n => (n == null || Number.isNaN(n) ? '-' : Number(n).toFixed(1));
+    const fmt2 = n => (n == null || Number.isNaN(n) ? '-' : Number(n).toFixed(2));
+    const saveJSON = (k, obj) => localStorage.setItem(k, JSON.stringify(obj));
+    const loadJSON = (k, fb={}) => { try{return JSON.parse(localStorage.getItem(k)) ?? fb;}catch{ return fb; } };
+
+    function statusTag(media, rpFinal){
+      if (media == null) return '<span class="pill warn">Pendente</span>';
+      if (media >= 6) return '<span class="pill ok">Aprovado</span>';
+      if (rpFinal == null) return '<span class="pill err">RP Final</span>';
+      const res = (media + rpFinal) / 2;
+      return res >= 6
+        ? '<span class="pill ok">Aprovado (c/ RP Final)</span>'
+        : '<span class="pill err">Reprovado</span>';
+    }
+
+    const tbody = document.getElementById('tbody');
+    const summary = document.getElementById('summary');
+
+    function setDisabledRow(tr, disabled){
+      tr.querySelectorAll('input.mark').forEach(inp=>{
+        if (inp.dataset.k === 'rp') return; // RP final liga/desliga no recalc
+        inp.readOnly = !!disabled;
+        inp.classList.toggle('ro', !!disabled);
+      });
+    }
+
+    function makeRow(name){
+      const tr = document.createElement('tr');
+      tr.dataset.name = name;
+
+      tr.innerHTML = `
+        <td style="text-align:left">${name}</td>
+        <td><input class="mark" data-k="nt1" inputmode="decimal" placeholder="-"></td>
+        <td><input class="mark" data-k="nt2" inputmode="decimal" placeholder="-"></td>
+        <td class="nt3cell">
+          <div class="nt3box">
+            <input class="mark" data-k="nt3" inputmode="decimal" placeholder="-">
+          </div>
+        </td>
+        <td class="sum">-</td>
+        <td class="avg">-</td>
+        <td><input class="mark" data-k="rp" inputmode="decimal" placeholder="-" disabled></td>
+        <td class="res">-</td>
+        <td class="st">-</td>
+        <td class="actions">
+          <button class="btn save" type="button">Salvar</button>
+          <button class="btn edit" type="button">Editar</button>
+        </td>
+      `;
+
+      const inputs = {
+        nt1: tr.querySelector('input[data-k="nt1"]'),
+        nt2: tr.querySelector('input[data-k="nt2"]'),
+        nt3: tr.querySelector('input[data-k="nt3"]'),
+        rp : tr.querySelector('input[data-k="rp"]')
+      };
+      const cell = {
+        sum: tr.querySelector('.sum'),
+        avg: tr.querySelector('.avg'),
+        res: tr.querySelector('.res'),
+        st : tr.querySelector('.st')
+      };
+      const btnSave = tr.querySelector('.btn.save');
+      const btnEdit = tr.querySelector('.btn.edit');
+
+      // Prefill NT1/NT2 se já salvos (por usuário)
+      const nt12Map = loadJSON(KEY_NT12, {});
+      const prev12 = nt12Map[name];
+      if (prev12){
+        if (prev12.nt1 != null) inputs.nt1.value = Number(prev12.nt1).toFixed(1);
+        if (prev12.nt2 != null) inputs.nt2.value = Number(prev12.nt2).toFixed(1);
+        setDisabledRow(tr, true);
+      }
+
+      // NT3 vindo do trimestre (por usuário)
+      const nt3Map = loadJSON(KEY_NT3, {});
+      const autoNT3 = nt3Map[name];
+      if (autoNT3 != null && !Number.isNaN(parseFloat(autoNT3))) {
+        inputs.nt3.value = Number(autoNT3).toFixed(1);
+        inputs.nt3.readOnly = true;
+        inputs.nt3.classList.add('ro');
+      }
+
+      function recalc(){
+        const n1 = toNum(inputs.nt1.value);
+        const n2 = toNum(inputs.nt2.value);
+        const n3 = toNum(inputs.nt3.value);
+
+        const sum = (n1??0) + (n2??0) + (n3??0);
+        const avg = (n1==null && n2==null && n3==null) ? null : (sum / 3);
+
+        cell.sum.textContent = fmt1(sum);
+        cell.avg.textContent = fmt2(avg);
+
+        const needFinal = avg != null && avg < 6;
+        inputs.rp.disabled = !needFinal;
+        if (!needFinal) inputs.rp.value = '';
+
+        const rp = toNum(inputs.rp.value);
+        const result = (avg == null) ? null : (rp == null ? avg : (avg + rp)/2);
+        cell.res.textContent = fmt2(result);
+        cell.st.innerHTML = statusTag(avg, rp);
+
+        updateSummary();
+      }
+
+      function saveRow(){
+        const n1 = toNum(inputs.nt1.value);
+        const n2 = toNum(inputs.nt2.value);
+        const n3 = toNum(inputs.nt3.value);
+
+        // salva NT1/NT2 por usuário
+        const nt12Map2 = loadJSON(KEY_NT12, {});
+        nt12Map2[name] = { nt1: n1, nt2: n2 };
+        saveJSON(KEY_NT12, nt12Map2);
+
+        // se NT3 foi alterado aqui, reflete no mapa do trimestre do MESMO usuário
+        if (n3 != null){
+          const nt3Map2 = loadJSON(KEY_NT3, {});
+          nt3Map2[name] = n3;
+          saveJSON(KEY_NT3, nt3Map2);
+          inputs.nt3.readOnly = true;
+          inputs.nt3.classList.add('ro');
+        }
+
+        setDisabledRow(tr, true);
+        recalc();
+        alert('Notas salvas!');
+      }
+
+      function enableEdit(){
+        setDisabledRow(tr, false);
+        inputs.nt3.readOnly = false;
+        inputs.nt3.classList.remove('ro');
+        inputs.nt1.focus();
+      }
+
+      [inputs.nt1, inputs.nt2, inputs.nt3, inputs.rp].forEach(inp=>{
+        inp.addEventListener('input', ()=>{ if (inp.value.includes(',')) inp.value = inp.value.replace(',', '.'); });
+        inp.addEventListener('change', recalc);
+        inp.addEventListener('keyup', recalc);
+        inp.addEventListener('blur', recalc);
+      });
+
+      btnSave.addEventListener('click', saveRow);
+      btnEdit .addEventListener('click', enableEdit);
+
+      recalc();
+      return tr;
+    }
+
+    function updateSummary(){
+      let total=0, aprov=0, pend=0, precisaFinal=0, aprovPosFinal=0, reprov=0;
+      [...tbody.querySelectorAll('tr')].forEach(tr=>{
+        total++;
+        const avgText = tr.querySelector('.avg').textContent;
+        const stHTML = tr.querySelector('.st').innerHTML;
+        if (avgText === '-') { pend++; return; }
+        if (stHTML.includes('Aprovado (c/ RP Final)')) aprovPosFinal++;
+        else if (stHTML.includes('Aprovado')) aprov++;
+        else if (stHTML.includes('RP Final')) precisaFinal++;
+        else if (stHTML.includes('Reprovado')) reprov++;
+      });
+      summary.innerHTML = `
+        Disciplinas: <strong>${total}</strong> ·
+        Aprovadas direto: <strong>${aprov}</strong> ·
+        Precisam de RP Final: <strong>${precisaFinal}</strong> ·
+        Aprovadas após RP Final: <strong>${aprovPosFinal}</strong> ·
+        Reprovadas: <strong>${reprov}</strong> ·
+        Pendentes: <strong>${pend}</strong>
+      `;
+    }
+
+    function boot(){
+      tbody.innerHTML = '';
+      SUBJECTS.forEach(s => tbody.appendChild(makeRow(s)));
+    }
+  </script>
+</body>
+</html>
